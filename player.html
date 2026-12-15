@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>대표님 음악 플레이어</title>
+<style>
+:root{--bg:#14112b;--ink:#f3efff;--sub:#b9b0e0;--ac:#ffb86b;--card:#221c47;--ln:#3a3170}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:26px;margin:4px 0 12px}
+.scr{position:relative;width:100%;aspect-ratio:16/9;background:#000;border-radius:16px;overflow:hidden;display:flex;align-items:center;justify-content:center;color:var(--sub);text-align:center;padding:12px}
+.scr iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+#now{color:var(--sub);font-size:14px;margin:8px 2px 16px}
+form{display:flex;gap:8px}
+input{flex:1;font:inherit;background:var(--card);color:var(--ink);border:2px solid var(--ln);border-radius:12px;padding:10px 12px;min-height:48px}
+input:focus{outline:none;border-color:var(--ac)}
+button{font:inherit;color:inherit;cursor:pointer;border:0}
+.btn{background:var(--ac);color:#14112b;border-radius:12px;padding:0 16px;min-height:48px;font-weight:700}
+h2{font-size:18px;margin:22px 0 8px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.it{position:relative;background:var(--card);border-radius:14px;padding:12px 34px 12px 12px;text-align:left;min-height:56px}
+.it.on{outline:2px solid var(--ac)}
+.x{position:absolute;top:4px;right:4px;width:28px;height:28px;background:none;color:var(--sub)}
+.find a{display:inline-block;background:none;border:1px solid var(--ln);border-radius:999px;padding:8px 12px;margin:0 6px 6px 0;color:var(--sub);text-decoration:none;font-size:14px}
+.note{color:var(--sub);font-size:13px}
+</style></head><body><main>
+<h1>🎧 음악 플레이어</h1>
+<div class="scr" id="scr">유튜브 링크를 넣거나<br>아래 즐겨찾기를 누르세요</div>
+<div id="now"></div>
+<form id="f"><input id="u" placeholder="유튜브 링크 붙여넣기 (영상·플레이리스트)" autocomplete="off"><button class="btn">재생</button></form>
+<h2>⭐ 즐겨찾기</h2>
+<div class="grid" id="fav"></div>
+<p class="note" id="empty">재생한 링크는 여기 자동 저장됩니다. 길게 쓸 이름은 저장 후 ✎로 바꾸세요.</p>
+<h2>🔎 링크 찾으러 가기</h2>
+<div class="find" id="find"></div>
+<p class="note">찾기 → 마음에 드는 플레이리스트에서 공유 → 링크 복사 → 위 칸에 붙여넣기 → 재생. 한 번 넣으면 즐겨찾기에 남아서 다음부터는 누르기만 하면 됩니다.</p>
+</main>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const FIND=['광고없는 카페음악','광고없는 팝송','최신 멜론차트','차트둥이','낭스월드','노동요'];
+$('#find').innerHTML=FIND.map(q=>`<a href="https://m.youtube.com/results?search_query=${encodeURIComponent(q)}" target="_blank" rel="noopener">${q}</a>`).join('');
+let F=[];try{F=JSON.parse(localStorage.getItem('fav')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('fav',JSON.stringify(F))}catch(e){}};
+function parse(u){u=u.trim();let v=null,l=null;
+try{const x=new URL(u);l=x.searchParams.get('list');v=x.searchParams.get('v');
+if(!v&&x.hostname.includes('youtu.be'))v=x.pathname.slice(1);
+if(!v){const m=x.pathname.match(/\/(shorts|embed|live)\/([\w-]{11})/);if(m)v=m[2]}}catch(e){if(/^[\w-]{11}$/.test(u))v=u}
+return v||l?{v,l}:null}
+function src(p){const o='autoplay=1&playsinline=1&rel=0';
+return p.l?`https://www.youtube.com/embed/${p.v||'videoseries'}?list=${p.l}&${o}`:`https://www.youtube.com/embed/${p.v}?${o}&loop=1&playlist=${p.v}`}
+let cur=-1;
+function play(i){const it=F[i];cur=i;$('#scr').innerHTML=`<iframe src="${src(it)}" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;$('#now').textContent='지금 재생 · '+it.n;draw()}
+function draw(){$('#fav').innerHTML=F.map((f,i)=>`<button class="it${i===cur?' on':''}" data-i="${i}">${esc(f.n)}<span class="x" data-r="${i}" title="이름 바꾸기">✎</span></button>`).join('');$('#empty').hidden=F.length>0}
+draw();
+$('#f').onsubmit=e=>{e.preventDefault();const u=$('#u').value,p=parse(u);if(!p){$('#now').textContent='유튜브 링크가 아닌 것 같아요. 다시 확인해 주세요.';return}
+let i=F.findIndex(f=>f.v===p.v&&f.l===p.l);if(i<0){F.unshift({...p,n:(p.l?'플레이리스트 ':'영상 ')+(F.length+1)});i=0;save()}$('#u').value='';play(i)};
+$('#fav').onclick=e=>{const r=e.target.closest('[data-r]');if(r){e.stopPropagation();const i=+r.dataset.r;const box=document.createElement('input');box.value=F[i].n;const b=r.parentElement;b.replaceWith(box);box.focus();
+const done=()=>{const n=box.value.trim();if(n==='')F.splice(i,1);else F[i].n=n;save();draw()};box.onblur=done;box.onkeydown=k=>{if(k.key==='Enter')box.blur()};return}
+const b=e.target.closest('[data-i]');if(b)play(+b.dataset.i)};
+}
+</script>
+</body></html>
